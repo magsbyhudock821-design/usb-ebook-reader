@@ -7,7 +7,7 @@
 开启 GitHub Pages 后，可直接通过下方链接在线体验（请将 `usb-ebook-reader` 替换为你实际创建的仓库名）：
 
 - **离线阅读器主程序**：`https://magsbyhudock821-design.github.io/usb-ebook-reader/`
-- **离线格式转换器（Word / TXT 转 EPUB）**：`https://magsbyhudock821-design.github.io/usb-ebook-reader/converter.html`
+- **离线格式转换器（Word / TXT 转 EPUB）**：`https://magsbyhudock821-design.github.io/usb-ebook-reader/word_txt_epub.html`
 
 ## 核心亮点
 
