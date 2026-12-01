@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>离线电子书转换器 · Word / TXT / 文本转 EPUB</title>
+<style>
+  :root {
+    --bg: #e2ebe4;
+    --card: #f7fbf7;
+    --text: #223026;
+    --muted: #64776a;
+    --accent: #3d8b68;
+    --accent-soft: #e0efe7;
+    --border: rgba(45, 72, 54, 0.15);
+    --warn-bg: #fff8e6;
+    --warn-border: #edd38a;
+    --warn-text: #745512;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px 16px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .wrap {
+    width: min(760px, 100%);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 14px 36px rgba(25, 45, 32, 0.09);
+    padding: 24px 26px;
+  }
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .head h1 { font-size: 20px; font-weight: 700; color: #1b2c20; }
+  .head p { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .badge {
+    font-size: 12px;
+    background: var(--accent-soft);
+    color: #215b40;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-weight: 500;
+  }
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+  }
+  .tab-btn {
+    padding: 7px 14px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .tab-btn.active {
+    background: var(--accent-soft);
+    color: #1f5a3f;
+    border-color: rgba(61, 139, 104, 0.35);
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .dropzone {
+    border: 2px dashed rgba(61, 139, 104, 0.42);
+    border-radius: 12px;
+    background: #ffffff;
+    padding: 28px 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    margin-bottom: 16px;
+  }
+  .dropzone:hover, .dropzone.drag {
+    background: #eef7f1;
+    border-color: var(--accent);
+  }
+  .dropzone .icon { font-size: 30px; margin-bottom: 8px; }
+  .dropzone .title { font-size: 14.5px; font-weight: 600; }
+  .dropzone .sub { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+
+  .notice {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    color: var(--warn-text);
+    border-radius: 10px;
+    padding: 10px 13px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    margin-bottom: 16px;
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .field label {
+    display: block;
+    font-size: 12.5px;
+    color: var(--muted);
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+  .field input, .field textarea {
+    width: 100%;
+    padding: 8px 11px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #fff;
+    font-size: 13.5px;
+    color: var(--text);
+    font-family: inherit;
+    outline: none;
+  }
+  .field input:focus, .field textarea:focus { border-color: var(--accent); }
+
+  .preview-box {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    display: none;
+  }
+  .preview-box.show { display: block; }
+  .preview-stats {
+    display: flex;
+    gap: 16px;
+    font-weight: 600;
+    color: #215b40;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .chap-preview {
+    max-height: 150px;
+    overflow-y: auto;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.7;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+  }
+
+  .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .btn {
+    padding: 9px 18px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn.primary:hover { background: #337759; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .status-msg { font-size: 12.5px; color: var(--muted); margin-right: auto; }
+
+  @media (max-width: 600px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .wrap { padding: 18px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div>
+      <h1>离线电子书转换器（转 EPUB）</h1>
+      <p>纯本地浏览器内存转换，不联网、不留痕，转完直接放进 U 盘「放入书籍」文件夹</p>
+    </div>
+    <span class="badge">纯离线 · 零依赖</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="fileTab">📄 文件转 EPUB（Word / TXT / MD）</button>
+    <button class="tab-btn" data-tab="pasteTab">📋 PDF 文本粘贴转 EPUB</button>
+  </div>
+
+  <!-- Tab 1: File Converter -->
+  <section class="panel active" id="fileTab">
+    <div class="dropzone" id="dropzone">
+      <div class="icon">📚</div>
+      <div class="title">点击选择或把文件拖到这里</div>
+      <div class="sub">直接支持：Word (<b>.docx</b>)、TXT、Markdown (.md)、HTML（老式 .doc 请先另存为 .docx）</div>
+      <input type="file" id="fileInput" accept=".docx,.txt,.md,.html,.htm,.pdf" hidden>
+    </div>
+
+    <div class="notice">
+      <b>关于 PDF 的说明：</b>因为本工具是完全不联网的纯离线单文件，只能尝试提取未加密的纯文本 PDF；如果遇到中文编码复杂或扫描版 PDF 提取不全，建议在自己电脑上用免费开源软件 <b>Calibre</b> 转成 EPUB，或者打开 PDF 后 <code>Ctrl+A</code> 全选复制文字，切换到上方<b>「PDF 文本粘贴转 EPUB」</b>标签页秒转。
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="bookTitleInput">电子书名称</label>
+        <input type="text" id="bookTitleInput" placeholder="导入文件后自动识别">
+      </div>
+      <div class="field">
+        <label for="bookAuthorInput">作者（可选）</label>
+        <input type="text" id="bookAuthorInput" value="随身书屋整理">
+      </div>
+    </div>
+
+    <div class="preview-box" id="previewBox">
+      <div class="preview-stats" id="previewStats"></div>
+      <div class="chap-preview" id="chapPreview"></div>
+    </div>
+
+    <div class="actions">
+      <span class="status-msg" id="fileStatus">请先导入一个 .docx / .txt / .md 文件</span>
+      <button class="btn primary" id="exportFileBtn" disabled>⬇ 生成并下载 .epub</button>
+    </div>
+  </section>
+
+  <!-- Tab 2: Paste Text (for complex PDFs) -->
+  <section class="panel" id="pasteTab">
+    <div class="grid-2">
+      <div class="field">
+        <label for="pasteTitleInput">电子书名称</label>
+        <input type="text" id="pasteTitleInput" placeholder="例如：工作资料汇编">
+      </div>
+      <div class="field">
+        <label for="pasteAuthorInput">作者（可选）</label>
+        <input type="text" id="pasteAuthorInput" value="随身书屋整理">
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:14px;">
+      <label for="pasteTextarea">粘贴正文内容（会自动按「第X章 / Chapter / # 标题」智能分章）</label>
+      <textarea id="pasteTextarea" rows="10" placeholder="在 PDF 或网页里按 Ctrl+A 全选复制，然后粘贴到这里..."></textarea>
+    </div>
+    <div class="actions">
+      <span class="status-msg" id="pasteStatus">粘贴文字后点击右侧按钮即可生成标准 EPUB</span>
+      <button class="btn primary" id="exportPasteBtn">⬇ 生成并下载 .epub</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function() {
+  var parsedBook = null; // { title, author, chapters: [{ title, paragraphs }] }
+
+  var el = {
+    tabs: document.querySelectorAll(".tab-btn"),
+    panels: document.querySelectorAll(".panel"),
+    dropzone: document.getElementById("dropzone"),
+    fileInput: document.getElementById("fileInput"),
+    bookTitleInput: document.getElementById("bookTitleInput"),
+    bookAuthorInput: document.getElementById("bookAuthorInput"),
+    previewBox: document.getElementById("previewBox"),
+    previewStats: document.getElementById("previewStats"),
+    chapPreview: document.getElementById("chapPreview"),
+    fileStatus: document.getElementById("fileStatus"),
+    exportFileBtn: document.getElementById("exportFileBtn"),
+    pasteTitleInput: document.getElementById("pasteTitleInput"),
+    pasteAuthorInput: document.getElementById("pasteAuthorInput"),
+    pasteTextarea: document.getElementById("pasteTextarea"),
+    pasteStatus: document.getElementById("pasteStatus"),
+    exportPasteBtn: document.getElementById("exportPasteBtn")
+  };
+
+  // Tabs
+  el.tabs.forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      el.tabs.forEach(function(b) { b.classList.remove("active"); });
+      el.panels.forEach(function(p) { p.classList.remove("active"); });
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // Dropzone
+  el.dropzone.addEventListener("click", function() { el.fileInput.click(); });
+  el.dropzone.addEventListener("dragover", function(e) {
+    e.preventDefault();
+    el.dropzone.classList.add("drag");
+  });
+  el.dropzone.addEventListener("dragleave", function() { el.dropzone.classList.remove("drag"); });
+  el.dropzone.addEventListener("drop", function(e) {
+    e.preventDefault();
+    el.dropzone.classList.remove("drag");
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFile(e.dataTransfer.files[0]);
+    }
+  });
+  el.fileInput.addEventListener("change", function(e) {
+    if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+    e.target.value = "";
+  });
+
+  async function handleFile(file) {
+    var name = file.name;
+    var ext = name.split(".").pop().toLowerCase();
+    var baseTitle = name.replace(/\.[^.]+$/, "");
+    el.bookTitleInput.value = baseTitle;
+    el.fileStatus.textContent = "正在解析 " + name + "...";
+    el.exportFileBtn.disabled = true;
+
+    try {
+      var chapters = [];
+      if (ext === "docx") {
+        chapters = await parseDocx(file, baseTitle);
+      } else if (ext === "doc") {
+        el.fileStatus.textContent = "暂不支持老式二进制 .doc，请用 Word/WPS 另存为 .docx 后再导入";
+        return;
+      } else if (ext === "pdf") {
+        chapters = await tryExtractSimplePdf(file, baseTitle);
+      } else if (ext === "html" || ext === "htm") {
+        var hText = await readTextAutoEncoding(file);
+        var doc = new DOMParser().parseFromString(hText, "text/html");
+        var paras = Array.from(doc.querySelectorAll("p, h1, h2, h3, div"))
+          .map(function(n) { return n.textContent.trim(); }).filter(Boolean);
+        chapters = [{ title: doc.title || baseTitle, paragraphs: paras.length ? paras : [doc.body.textContent || ""] }];
+      } else {
+        var txt = await readTextAutoEncoding(file);
+        chapters = parseTxtChapters(txt, baseTitle);
+      }
+
+      parsedBook = {
+        title: baseTitle,
+        author: el.bookAuthorInput.value.trim() || "随身书屋整理",
+        chapters: chapters
+      };
+      showPreview(parsedBook);
+      el.exportFileBtn.disabled = false;
+      el.fileStatus.textContent = "解析完成，可以生成 .epub 了";
+    } catch (err) {
+      console.error(err);
+      el.previewBox.classList.remove("show");
+      el.fileStatus.textContent = "解析失败：" + (err.message || "文件格式不支持或已加密");
+    }
+  }
+
+  function showPreview(book) {
+    var totalParas = 0, totalChars = 0;
+    book.chapters.forEach(function(ch) {
+      totalParas += ch.paragraphs.length;
+      ch.paragraphs.forEach(function(p) { totalChars += p.length; });
+    });
+    el.previewStats.innerHTML =
+      "<span>章节数：" + book.chapters.length + " 章</span>" +
+      "<span>段落数：" + totalParas + " 段</span>" +
+      "<span>约 " + (totalChars > 10000 ? (totalChars / 10000).toFixed(1) + " 万字" : totalChars + " 字") + "</span>";
+    el.chapPreview.innerHTML = book.chapters.slice(0, 12).map(function(c, i) {
+      return "<div>" + (i + 1) + ". " + escapeXml(c.title) + "（" + c.paragraphs.length + " 段）</div>";
+    }).join("") + (book.chapters.length > 12 ? "<div>……还有 " + (book.chapters.length - 12) + " 章</div>" : "");
+    el.previewBox.classList.add("show");
+  }
+
+  el.exportFileBtn.addEventListener("click", function() {
+    if (!parsedBook) return;
+    parsedBook.title = el.bookTitleInput.value.trim() || "未命名电子书";
+    parsedBook.author = el.bookAuthorInput.value.trim() || "随身书屋整理";
+    downloadEpub(parsedBook);
+    el.fileStatus.textContent = "已生成《" + parsedBook.title + ".epub》，请放进 U 盘「放入书籍」文件夹";
+  });
+
+  el.exportPasteBtn.addEventListener("click", function() {
+    var raw = el.pasteTextarea.value.trim();
+    if (!raw) {
+      el.pasteStatus.textContent = "请先粘贴正文内容";
+      return;
+    }
+    var title = el.pasteTitleInput.value.trim() || "粘贴整理的电子书";
+    var author = el.pasteAuthorInput.value.trim() || "随身书屋整理";
+    var chapters = parseTxtChapters(raw, title);
+    downloadEpub({ title: title, author: author, chapters: chapters });
+    el.pasteStatus.textContent = "已生成《" + title + ".epub》（共 " + chapters.length + " 章）";
+  });
+
+  // ===== Word (.docx) Parser =====
+  async function parseDocx(file, fallbackTitle) {
+    var buf = await file.arrayBuffer();
+    var entries = await unzipEntries(buf);
+    var docKey = Object.keys(entries).find(function(k) { return k.toLowerCase() === "word/document.xml"; });
+    if (!docKey) throw new Error("未在 .docx 中找到正文内容");
+    var xmlBytes = await entries[docKey]();
+    var xmlText = new TextDecoder("utf-8").decode(xmlBytes);
+    var xmlDoc = new DOMParser().parseFromString(xmlText, "application/xml");
+
+    var pNodes = xmlDoc.getElementsByTagName("w:p");
+    if (!pNodes.length) pNodes = xmlDoc.getElementsByTagName("p");
+
+    var chapters = [];
+    var cur = { title: fallbackTitle, paragraphs: [] };
+
+    for (var i = 0; i < pNodes.length; i++) {
+      var pNode = pNodes[i];
+      var tNodes = pNode.getElementsByTagName("w:t");
+      if (!tNodes.length) tNodes = pNode.getElementsByTagName("t");
+      var text = "";
+      for (var j = 0; j < tNodes.length; j++) text += tNodes[j].textContent;
+      text = text.trim();
+      if (!text) continue;
+
+      // Detect Word Heading styles
+      var styleNode = pNode.getElementsByTagName("w:pStyle")[0];
+      var styleVal = styleNode ? (styleNode.getAttribute("w:val") || styleNode.getAttribute("val") || "") : "";
+      var isHeading = /^(Heading|Title|1|2|3|标题)/i.test(styleVal) ||
+        (/^(第[零一二三四五六七八九十百千万0-9]+[章节回卷].*|Chapter\s+\d+.*)$/i.test(text) && text.length < 50);
+
+      if (isHeading && text.length < 80) {
+        if (cur.paragraphs.length > 0) chapters.push(cur);
+        cur = { title: text, paragraphs: [] };
+      } else {
+        cur.paragraphs.push(text);
+      }
+    }
+    if (cur.paragraphs.length > 0 || chapters.length === 0) chapters.push(cur);
+    return chapters;
+  }
+
+  // ===== Basic Uncompressed/Simple PDF Text Extractor =====
+  async function tryExtractSimplePdf(file, fallbackTitle) {
+    var buf = await file.arrayBuffer();
+    var raw = new TextDecoder("latin1").decode(buf);
+    var matches = raw.match(/\(([^()\\]{2,200})\)\s*Tj/g) || [];
+    var lines = [];
+    for (var i = 0; i < matches.length; i++) {
+      var inner = matches[i].replace(/^\(/, "").replace(/\)\s*Tj$/, "");
+      if (/^[\x20-\x7E\s]+$/.test(inner)) lines.push(inner.trim());
+    }
+    if (lines.length < 3) {
+      throw new Error("该 PDF 为压缩字体或扫描版，请用右侧「PDF 文本粘贴转 EPUB」或 Calibre 转换");
+    }
+    return parseTxtChapters(lines.join("\n"), fallbackTitle);
+  }
+
+  async function readTextAutoEncoding(file) {
+    var buf = await file.arrayBuffer();
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+    catch (_) { return new TextDecoder("gb18030").decode(buf); }
+  }
+
+  function parseTxtChapters(text, fallbackTitle) {
+    var lines = text.replace(/\r\n/g, "\n").split("\n");
+    var chapRe = /^(第[零一二三四五六七八九十百千万0-9]+[章节回卷集].*|Chapter\s+\d+.*|#{1,3}\s+.*)$/i;
+    var chapters = [];
+    var cur = { title: fallbackTitle, paragraphs: [] };
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      if (chapRe.test(line) && line.length < 60) {
+        if (cur.paragraphs.length > 0) chapters.push(cur);
+        cur = { title: line.replace(/^#+\s*/, ""), paragraphs: [] };
+      } else {
+        cur.paragraphs.push(line);
+      }
+    }
+    if (cur.paragraphs.length > 0 || chapters.length === 0) chapters.push(cur);
+    return chapters;
+  }
+
+  // ===== EPUB 2.0/3.0 Builder (Pure JS Stored ZIP) =====
+  function escapeXml(s) {
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return { "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c];
+    });
+  }
+
+  function downloadEpub(book) {
+    var files = [];
+    var uid = "urn:uuid:" + Date.now() + "-" + Math.floor(Math.random() * 100000);
+
+    files.push({ name: "mimetype", data: "application/epub+zip" });
+    files.push({
+      name: "META-INF/container.xml",
+      data: '<?xml version="1.0" encoding="UTF-8"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">\n  <rootfiles>\n    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>\n  </rootfiles>\n</container>'
+    });
+
+    var manifestItems = ['    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'];
+    var spineItems = [];
+    var navPoints = [];
+
+    book.chapters.forEach(function(ch, idx) {
+      var cid = "chap_" + (idx + 1);
+      var fname = cid + ".xhtml";
+      manifestItems.push('    <item id="' + cid + '" href="' + fname + '" media-type="application/xhtml+xml"/>');
+      spineItems.push('    <itemref idref="' + cid + '"/>');
+      navPoints.push(
+        '    <navPoint id="nav_' + (idx + 1) + '" playOrder="' + (idx + 1) + '">\n' +
+        '      <navLabel><text>' + escapeXml(ch.title) + '</text></navLabel>\n' +
+        '      <content src="' + fname + '"/>\n' +
+        '    </navPoint>'
+      );
+
+      var parasHtml = ch.paragraphs.map(function(p) {
+        return "  <p>" + escapeXml(p) + "</p>";
+      }).join("\n");
+
+      var xhtml =
+        '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">\n' +
+        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN">\n' +
+        '<head><title>' + escapeXml(ch.title) + '</title></head>\n' +
+        '<body>\n  <h2>' + escapeXml(ch.title) + '</h2>\n' + parasHtml + '\n</body>\n</html>';
+
+      files.push({ name: "OEBPS/" + fname, data: xhtml });
+    });
+
+    var opf =
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="BookId" version="2.0">\n' +
+      '  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n' +
+      '    <dc:title>' + escapeXml(book.title) + '</dc:title>\n' +
+      '    <dc:creator>' + escapeXml(book.author) + '</dc:creator>\n' +
+      '    <dc:language>zh-CN</dc:language>\n' +
+      '    <dc:identifier id="BookId">' + uid + '</dc:identifier>\n' +
+      '  </metadata>\n' +
+      '  <manifest>\n' + manifestItems.join("\n") + '\n  </manifest>\n' +
+      '  <spine toc="ncx">\n' + spineItems.join("\n") + '\n  </spine>\n' +
+      '</package>';
+
+    var ncx =
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">\n' +
+      '  <head><meta name="dtb:uid" content="' + uid + '"/></head>\n' +
+      '  <docTitle><text>' + escapeXml(book.title) + '</text></docTitle>\n' +
+      '  <navMap>\n' + navPoints.join("\n") + '\n  </navMap>\n' +
+      '</ncx>';
+
+    files.push({ name: "OEBPS/content.opf", data: opf });
+    files.push({ name: "OEBPS/toc.ncx", data: ncx });
+
+    var zipBlob = buildStoredZip(files);
+    var a = document.createElement("a");
+    var url = URL.createObjectURL(zipBlob);
+    a.href = url;
+    a.download = book.title + ".epub";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  // ===== Pure JS ZIP Writer (STORE method + CRC32) =====
+  var crcTable = (function() {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  function buildStoredZip(files) {
+    var enc = new TextEncoder();
+    var localParts = [];
+    var centralParts = [];
+    var offset = 0;
+
+    files.forEach(function(f) {
+      var nameBytes = enc.encode(f.name);
+      var dataBytes = typeof f.data === "string" ? enc.encode(f.data) : f.data;
+      var crc = crc32(dataBytes);
+
+      var lfh = new Uint8Array(30 + nameBytes.length);
+      var lv = new DataView(lfh.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); // UTF-8 flag
+      lv.setUint16(8, 0, true);      // STORE
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, dataBytes.length, true);
+      lv.setUint32(22, dataBytes.length, true);
+      lv.setUint16(26, nameBytes.length, true);
+      lfh.set(nameBytes, 30);
+
+      var cdh = new Uint8Array(46 + nameBytes.length);
+      var cv = new DataView(cdh.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, dataBytes.length, true);
+      cv.setUint32(24, dataBytes.length, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint32(42, offset, true);
+      cdh.set(nameBytes, 46);
+
+      localParts.push(lfh, dataBytes);
+      centralParts.push(cdh);
+      offset += lfh.length + dataBytes.length;
+    });
+
+    var cdSize = centralParts.reduce(function(s, p) { return s + p.length; }, 0);
+    var eocd = new Uint8Array(22);
+    var ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, files.length, true);
+    ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cdSize, true);
+    ev.setUint32(16, offset, true);
+
+    return new Blob(localParts.concat(centralParts, [eocd]), { type: "application/epub+zip" });
+  }
+
+  // ===== Pure JS ZIP Reader (with Win7 Inflate Fallback) =====
+  async function unzipEntries(arrayBuffer) {
+    var view = new DataView(arrayBuffer);
+    var u8 = new Uint8Array(arrayBuffer);
+    var eocdOffset = -1;
+    for (var i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocdOffset = i; break; }
+    }
+    if (eocdOffset === -1) throw new Error("不是有效的 .docx 文件");
+
+    var cdSize = view.getUint32(eocdOffset + 12, true);
+    var cdOffset = view.getUint32(eocdOffset + 16, true);
+    var entries = {};
+    var ptr = cdOffset;
+    var dec = new TextDecoder("utf-8");
+
+    while (ptr < cdOffset + cdSize) {
+      if (view.getUint32(ptr, true) !== 0x02014b50) break;
+      var method = view.getUint16(ptr + 10, true);
+      var compSize = view.getUint32(ptr + 20, true);
+      var nameLen = view.getUint16(ptr + 28, true);
+      var extraLen = view.getUint16(ptr + 30, true);
+      var commentLen = view.getUint16(ptr + 32, true);
+      var localOffset = view.getUint32(ptr + 42, true);
+      var fileName = dec.decode(u8.subarray(ptr + 46, ptr + 46 + nameLen));
+      ptr += 46 + nameLen + extraLen + commentLen;
+      if (fileName.endsWith("/")) continue;
+
+      (function(m, cs, lo) {
+        entries[fileName] = async function() {
+          var lNameLen = view.getUint16(lo + 26, true);
+          var lExtraLen = view.getUint16(lo + 28, true);
+          var dataStart = lo + 30 + lNameLen + lExtraLen;
+          var compressed = u8.subarray(dataStart, dataStart + cs);
+          if (m === 0) return compressed;
+          if (m === 8) {
+            if (typeof DecompressionStream !== "undefined") {
+              try {
+                var ds = new DecompressionStream("deflate-raw");
+                var writer = ds.writable.getWriter();
+                writer.write(compressed);
+                writer.close();
+                var resp = new Response(ds.readable);
+                return new Uint8Array(await resp.arrayBuffer());
+              } catch (_) {}
+            }
+            return inflateRawFallback(compressed);
+          }
+          throw new Error("Unsupported ZIP method: " + m);
+        };
+      })(method, compSize, localOffset);
+    }
+    return entries;
+  }
+
+  function inflateRawFallback(src) {
+    var pos = 0, bitBuf = 0, bitCnt = 0;
+    function bits(n) {
+      while (bitCnt < n) { bitBuf |= (pos < src.length ? src[pos++] : 0) << bitCnt; bitCnt += 8; }
+      var v = bitBuf & ((1 << n) - 1); bitBuf >>>= n; bitCnt -= n; return v;
+    }
+    function buildTree(lengths) {
+      var maxLen = 0, i;
+      for (i = 0; i < lengths.length; i++) if (lengths[i] > maxLen) maxLen = lengths[i];
+      var blCount = new Int32Array(maxLen + 1);
+      for (i = 0; i < lengths.length; i++) if (lengths[i]) blCount[lengths[i]]++;
+      var nextCode = new Int32Array(maxLen + 1), code = 0;
+      for (var b = 1; b <= maxLen; b++) { code = (code + blCount[b - 1]) << 1; nextCode[b] = code; }
+      var map = {};
+      for (i = 0; i < lengths.length; i++) {
+        var len = lengths[i];
+        if (len) map[(len << 16) | (nextCode[len]++)] = i;
+      }
+      return { map: map, maxLen: maxLen };
+    }
+    function decodeSym(tree) {
+      var code = 0;
+      for (var len = 1; len <= tree.maxLen; len++) {
+        code = (code << 1) | bits(1);
+        var key = (len << 16) | code;
+        if (tree.map[key] !== undefined) return tree.map[key];
+      }
+      throw new Error("Inflate decode error");
+    }
+    var LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+    var LEN_EXT  = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+    var DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+    var DIST_EXT  = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+    var CL_ORD = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+    var out = [], bfinal = 0;
+    while (!bfinal) {
+      bfinal = bits(1);
+      var btype = bits(2);
+      if (btype === 0) {
+        bitBuf = 0; bitCnt = 0;
+        var len = src[pos] | (src[pos + 1] << 8); pos += 4;
+        for (var k = 0; k < len; k++) out.push(src[pos++]);
+      } else {
+        var litTree, distTree;
+        if (btype === 1) {
+          var fl = new Array(288), fd = new Array(32), x;
+          for (x = 0; x <= 143; x++) fl[x] = 8;
+          for (x = 144; x <= 255; x++) fl[x] = 9;
+          for (x = 256; x <= 279; x++) fl[x] = 7;
+          for (x = 280; x <= 287; x++) fl[x] = 8;
+          for (x = 0; x < 32; x++) fd[x] = 5;
+          litTree = buildTree(fl); distTree = buildTree(fd);
+        } else {
+          var hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4;
+          var clLens = new Array(19).fill(0);
+          for (var c = 0; c < hclen; c++) clLens[CL_ORD[c]] = bits(3);
+          var clTree = buildTree(clLens), allLens = [];
+          while (allLens.length < hlit + hdist) {
+            var sym = decodeSym(clTree);
+            if (sym < 16) allLens.push(sym);
+            else {
+              var rep = sym === 16 ? bits(2) + 3 : sym === 17 ? bits(3) + 3 : bits(7) + 11;
+              var val = sym === 16 ? allLens[allLens.length - 1] : 0;
+              while (rep--) allLens.push(val);
+            }
+          }
+          litTree = buildTree(allLens.slice(0, hlit));
+          distTree = buildTree(allLens.slice(hlit));
+        }
+        while (true) {
+          var s = decodeSym(litTree);
+          if (s < 256) out.push(s);
+          else if (s === 256) break;
+          else {
+            var li = s - 257, mLen = LEN_BASE[li] + bits(LEN_EXT[li]);
+            var di = decodeSym(distTree), dist = DIST_BASE[di] + bits(DIST_EXT[di]);
+            while (mLen--) out.push(out[out.length - dist]);
+          }
+        }
+      }
+    }
+    return new Uint8Array(out);
+  }
+})();
+</script>
+</body>
+</html>
